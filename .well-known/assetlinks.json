@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.oprko2007_sketch.twa",
+        "sha256_cert_fingerprints": ["81:36:17:7E:25:CF:F7:45:D3:6A:69:33:8B:AC:12:44:23:48:B4:0A:81:A0:05:72:15:81:D9:48:7D:D0:D9:14"]
+      }
+    }]
