@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ระบบบันทึกเวลาเข้า-ออก</title>
+  <meta name="theme-color" content="#22c55e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="บันทึกเวลา" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --green: #22c55e;
+      --green-dark: #15803d;
+      --green-soft: #f0fdf4;
+      --red: #ef4444;
+      --red-dark: #b91c1c;
+      --red-soft: #fef2f2;
+      --border: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Inter", "Noto Sans Thai", "Sarabun", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Wireframe-inspired crisp bordered panels */
+    .wf-box {
+      background: #ffffff;
+      border: 2.5px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .wf-box-green {
+      background: #ffffff;
+      border: 3px solid var(--green);
+      border-radius: 18px;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .wf-box-green:hover {
+      background: var(--green-soft);
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .wf-box-green:active {
+      transform: scale(0.98);
+    }
+
+    .wf-box-red {
+      background: #ffffff;
+      border: 3px solid var(--red);
+      border-radius: 18px;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .wf-box-red:hover {
+      background: var(--red-soft);
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .wf-box-red:active {
+      transform: scale(0.98);
+    }
+
+    .wf-btn {
+      background: #ffffff;
+      border: 2.5px solid var(--border);
+      border-radius: 12px;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .wf-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .wf-btn:active {
+      transform: scale(0.97);
+    }
+
+    .wf-btn-red {
+      background: #ffffff;
+      border: 2.5px solid var(--red);
+      color: var(--red-dark);
+      border-radius: 12px;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .wf-btn-red:hover {
+      background: var(--red-soft);
+    }
+
+    .wf-btn-red:active {
+      transform: scale(0.97);
+    }
+
+    .wf-btn-green {
+      background: #ffffff;
+      border: 2.5px solid var(--green);
+      color: var(--green-dark);
+      border-radius: 12px;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .wf-btn-green:hover {
+      background: var(--green-soft);
+    }
+
+    .wf-btn-green:active {
+      transform: scale(0.97);
+    }
+
+    .wf-tab-active-in {
+      background: var(--green-soft);
+      border: 3px solid var(--green);
+      color: var(--green-dark);
+    }
+
+    .wf-tab-active-out {
+      background: var(--red-soft);
+      border: 3px solid var(--red);
+      color: var(--red-dark);
+    }
+
+    /* Force Landscape Overlay on portrait mobile/tablet */
+    #rotate-overlay {
+      display: none;
+    }
+
+    @media (orientation: portrait) and (max-width: 900px) {
+      #rotate-overlay {
+        display: flex !important;
+      }
+      #app-root {
+        visibility: hidden;
+        pointer-events: none;
+      }
+    }
+
+    @keyframes tiltPhone {
+      0%, 15% { transform: rotate(0deg); }
+      45%, 70% { transform: rotate(-90deg); }
+      90%, 100% { transform: rotate(0deg); }
+    }
+
+    .phone-tilt-anim {
+      animation: tiltPhone 2.4s ease-in-out infinite;
+    }
+
+    .view-panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+    }
+
+    .view-panel.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Subtle scrollbar for history list */
+    .scroll-area::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .scroll-area::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 select-none">
+
+  <!-- Portrait Mode Lock Overlay -->
+  <div id="rotate-overlay" class="fixed inset-0 z-50 flex-col items-center justify-center bg-slate-900 text-white p-8 text-center">
+    <div class="mb-6 flex h-28 w-28 items-center justify-center rounded-3xl bg-white/10 ring-1 ring-white/20">
+      <svg class="phone-tilt-anim h-16 w-16 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="2" width="12" height="20" rx="2.5" ry="2.5"></rect>
+        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+      </svg>
+    </div>
+    <h1 class="text-2xl font-bold tracking-tight mb-2">กรุณาหมุนโทรศัพท์เป็นแนวนอน</h1>
+    <p class="text-slate-300 text-base max-w-xs leading-relaxed mb-6">
+      ระบบบันทึกเวลาเข้า-ออกถูกออกแบบให้ใช้งานในแนวนอนเท่านั้น เพื่อแสดงปุ่มและข้อมูลครบถ้วน
+    </p>
+    <button id="btn-request-landscape" type="button" class="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-emerald-600 active:scale-95 transition">
+      หมุนหน้าจอแนวนอนอัตโนมัติ
+    </button>
+    <p id="rotate-hint" class="mt-3 text-xs text-slate-400"></p>
+  </div>
+
+  <!-- Main App Container (Landscape Layout) -->
+  <div id="app-root" class="mx-auto flex min-h-screen w-full max-w-5xl flex-col bg-white shadow-sm">
+
+    <!-- 1. หน้าหลัก (Home - 65205.jpg) -->
+    <section id="view-home" class="view-panel active p-4 sm:p-6 justify-between">
+      <header class="flex items-start justify-between gap-4 pb-3">
+        <div>
+          <div id="live-time" class="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 tabular-nums leading-none">
+            00:00:00
+          </div>
+          <div id="live-date" class="mt-1.5 text-sm sm:text-lg font-medium text-slate-600">
+            กำลังโหลดวันที่...
+          </div>
+        </div>
+        <button id="btn-open-settings" type="button" aria-label="เมนูและตั้งค่า"
+          class="wf-btn flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center shrink-0">
+          <svg class="h-8 w-8 sm:h-9 sm:w-9 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <main class="flex-1 grid grid-cols-2 gap-4 sm:gap-8 items-stretch py-2 sm:py-4">
+        <button id="btn-go-checkin" type="button"
+          class="wf-box-green flex flex-col items-center justify-center min-h-[200px] sm:min-h-[280px] p-6 cursor-pointer">
+          <span class="text-5xl sm:text-7xl font-bold text-slate-900 tracking-wide">เข้า</span>
+          <span id="home-last-in" class="mt-3 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+            กดเพื่อถ่ายภาพบันทึกเวลาเข้า
+          </span>
+        </button>
+
+        <button id="btn-go-checkout" type="button"
+          class="wf-box-red flex flex-col items-center justify-center min-h-[200px] sm:min-h-[280px] p-6 cursor-pointer">
+          <span class="text-5xl sm:text-7xl font-bold text-slate-900 tracking-wide">ออก</span>
+          <span id="home-last-out" class="mt-3 text-xs sm:text-sm font-medium text-red-700 bg-red-50 px-3 py-1 rounded-full">
+            กดเพื่อถ่ายภาพบันทึกเวลาออก
+          </span>
+        </button>
+      </main>
+    </section>
+
+    <!-- 2. หน้าภาพถ่าย เข้า / ออก (65213.jpg & 65199.jpg) -->
+    <section id="view-photo" class="view-panel p-4 sm:p-6 justify-between">
+      <header class="flex items-center justify-between gap-3 pb-4">
+        <button id="btn-photo-back" type="button"
+          class="wf-btn-red px-5 py-2.5 text-lg sm:text-xl font-bold min-w-[84px] sm:min-w-[100px]">
+          ออก
+        </button>
+        <h2 id="photo-title" class="text-2xl sm:text-3xl font-bold text-slate-900 text-center flex-1">
+          ภาพถ่าย เข้า
+        </h2>
+        <button id="btn-photo-save" type="button"
+          class="wf-btn-green px-5 py-2.5 text-lg sm:text-xl font-bold min-w-[96px] sm:min-w-[116px]">
+          บันทึก
+        </button>
+      </header>
+
+      <main class="flex-1 grid grid-cols-2 gap-4 sm:gap-6 items-stretch py-1">
+        <!-- Slot A -->
+        <div class="wf-box relative flex flex-col items-center justify-center overflow-hidden min-h-[200px] sm:min-h-[290px] bg-slate-50 cursor-pointer group"
+             id="slot-a-box" role="button" tabindex="0">
+          <img id="preview-photo-a" alt="รูปถ่าย A" class="hidden h-full w-full object-cover" />
+          <div id="placeholder-photo-a" class="flex flex-col items-center justify-center p-4 text-center">
+            <svg class="h-10 w-10 text-slate-400 mb-2 group-hover:text-slate-600 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span class="text-2xl sm:text-3xl font-semibold text-slate-800">รูปถ่าย A</span>
+            <span class="mt-1 text-xs sm:text-sm text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกรูป</span>
+          </div>
+          <button id="btn-clear-a" type="button" class="hidden absolute top-2.5 right-2.5 rounded-full bg-slate-900/75 text-white px-3 py-1 text-xs font-medium hover:bg-red-600 transition">
+            ลบ
+          </button>
+          <span id="badge-a" class="hidden absolute bottom-2.5 left-2.5 rounded-md bg-slate-900/70 text-white px-2.5 py-0.5 text-xs font-medium">
+            รูปถ่าย A
+          </span>
+        </div>
+
+        <!-- Slot B -->
+        <div class="wf-box relative flex flex-col items-center justify-center overflow-hidden min-h-[200px] sm:min-h-[290px] bg-slate-50 cursor-pointer group"
+             id="slot-b-box" role="button" tabindex="0">
+          <img id="preview-photo-b" alt="รูปถ่าย B" class="hidden h-full w-full object-cover" />
+          <div id="placeholder-photo-b" class="flex flex-col items-center justify-center p-4 text-center">
+            <svg class="h-10 w-10 text-slate-400 mb-2 group-hover:text-slate-600 transition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span class="text-2xl sm:text-3xl font-semibold text-slate-800">รูปถ่าย B</span>
+            <span class="mt-1 text-xs sm:text-sm text-slate-500">แตะเพื่อถ่ายรูปหรือเลือกรูป</span>
+          </div>
+          <button id="btn-clear-b" type="button" class="hidden absolute top-2.5 right-2.5 rounded-full bg-slate-900/75 text-white px-3 py-1 text-xs font-medium hover:bg-red-600 transition">
+            ลบ
+          </button>
+          <span id="badge-b" class="hidden absolute bottom-2.5 left-2.5 rounded-md bg-slate-900/70 text-white px-2.5 py-0.5 text-xs font-medium">
+            รูปถ่าย B
+          </span>
+        </div>
+      </main>
+    </section>
+
+    <!-- 3. หน้าเมนู/ตั้งค่า (65207.jpg) -->
+    <section id="view-settings" class="view-panel p-4 sm:p-6">
+      <header class="flex items-center gap-3 pb-5">
+        <button id="btn-settings-back" type="button"
+          class="wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0">
+          ออก
+        </button>
+        <div class="wf-box flex-1 py-2.5 text-center text-xl sm:text-2xl font-bold text-slate-900">
+          เมนู/ตั้งค่า
+        </div>
+      </header>
+
+      <main class="flex flex-1 flex-col justify-center gap-4 sm:gap-5 max-w-3xl mx-auto w-full py-2">
+        <button id="btn-open-profile" type="button"
+          class="wf-btn w-full py-5 sm:py-6 text-2xl sm:text-3xl font-semibold text-slate-900">
+          ข้อมูลส่วนตัว
+        </button>
+        <button id="btn-open-history" type="button"
+          class="wf-btn w-full py-5 sm:py-6 text-2xl sm:text-3xl font-semibold text-slate-900">
+          ประวัติการเข้า-ออก
+        </button>
+        <button id="btn-open-stats" type="button"
+          class="wf-btn w-full py-5 sm:py-6 text-2xl sm:text-3xl font-semibold text-slate-900">
+          สถิติการเข้า-ออก
+        </button>
+      </main>
+    </section>
+
+    <!-- 4. หน้าข้อมูลส่วนตัว - ดู / แก้ไข (65219.jpg & 65221.jpg) -->
+    <section id="view-profile" class="view-panel p-4 sm:p-6">
+      <header class="flex items-center gap-3 pb-5">
+        <button id="btn-profile-back" type="button"
+          class="wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0">
+          ออก
+        </button>
+        <div class="wf-box flex-1 py-2.5 text-center text-xl sm:text-2xl font-bold text-slate-900">
+          ข้อมูลส่วนตัว
+        </div>
+        <button id="btn-profile-action" type="button"
+          class="wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0 min-w-[84px]">
+          แก้ไข
+        </button>
+      </header>
+
+      <main class="flex-1 grid grid-cols-12 gap-4 sm:gap-6 items-start max-w-4xl mx-auto w-full py-2">
+        <!-- Left Photo Box -->
+        <div class="col-span-4 sm:col-span-4">
+          <div id="profile-photo-box" class="wf-box relative flex aspect-[3/4] max-h-[280px] w-full items-center justify-center overflow-hidden bg-slate-50">
+            <img id="profile-photo-img" alt="รูปโปรไฟล์" class="hidden h-full w-full object-cover" />
+            <div id="profile-photo-placeholder" class="text-center p-3">
+              <span class="text-2xl sm:text-3xl font-semibold text-slate-700">รูป</span>
+              <p id="profile-photo-hint" class="hidden mt-1 text-xs text-emerald-700 font-medium">แตะเพื่อเปลี่ยนรูป</p>
+            </div>
+          </div>
+          <input id="input-profile-photo" type="file" accept="image/*" class="hidden" />
+        </div>
+
+        <!-- Right Fields -->
+        <div class="col-span-8 sm:col-span-8 flex flex-col gap-3 sm:gap-4">
+          <!-- Name Box -->
+          <div class="wf-box px-4 py-3">
+            <div id="profile-name-view" class="text-lg sm:text-xl font-semibold text-slate-900">
+              ชื่อ-นามสกุล: -
+            </div>
+            <div id="profile-name-edit" class="hidden">
+              <label for="input-name" class="block text-xs font-semibold text-slate-500 mb-1">ชื่อ-นามสกุล</label>
+              <input id="input-name" type="text" placeholder="กรอกชื่อ-นามสกุล"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-900 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Details Box -->
+          <div class="wf-box px-4 py-4 space-y-3">
+            <div id="profile-details-view" class="space-y-3 text-base sm:text-lg text-slate-800">
+              <div><span class="font-semibold">อายุ:</span> <span id="view-age">-</span></div>
+              <div><span class="font-semibold">เพศ:</span> <span id="view-gender">-</span></div>
+              <div><span class="font-semibold">ที่อยู่:</span> <span id="view-address" class="break-words">-</span></div>
+            </div>
+
+            <div id="profile-details-edit" class="hidden space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="input-age" class="block text-xs font-semibold text-slate-500 mb-1">อายุ</label>
+                  <input id="input-age" type="number" min="1" max="120" placeholder="เช่น 28"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-900 focus:outline-none" />
+                </div>
+                <div>
+                  <label for="input-gender" class="block text-xs font-semibold text-slate-500 mb-1">เพศ</label>
+                  <select id="input-gender"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 bg-white focus:border-slate-900 focus:outline-none">
+                    <option value="">เลือกเพศ</option>
+                    <option value="ชาย">ชาย</option>
+                    <option value="หญิง">หญิง</option>
+                    <option value="ไม่ระบุ">ไม่ระบุ</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="input-address" class="block text-xs font-semibold text-slate-500 mb-1">ที่อยู่</label>
+                <textarea id="input-address" rows="2" placeholder="กรอกที่อยู่"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-900 focus:outline-none resize-none"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- 5. หน้าประวัติการเข้า-ออก (65201.jpg & 65203.jpg) -->
+    <section id="view-history" class="view-panel p-4 sm:p-6">
+      <header class="flex items-center gap-3 pb-4">
+        <button id="btn-history-back" type="button"
+          class="wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0">
+          ออก
+        </button>
+        <div class="wf-box flex-1 py-2 text-center text-xl sm:text-2xl font-bold text-slate-900">
+          ประวัติการเข้า-ออก
+        </div>
+      </header>
+
+      <!-- Tabs: เข้า | ออก -->
+      <div class="grid grid-cols-2 gap-4 pb-4">
+        <button id="tab-history-in" type="button"
+          class="wf-btn wf-tab-active-in py-2.5 text-xl sm:text-2xl font-bold">
+          เข้า
+        </button>
+        <button id="tab-history-out" type="button"
+          class="wf-btn py-2.5 text-xl sm:text-2xl font-bold text-slate-700">
+          ออก
+        </button>
+      </div>
+
+      <!-- History List -->
+      <main id="history-list" class="scroll-area flex-1 overflow-y-auto space-y-3 pr-1 pb-4 max-h-[62vh]"></main>
+    </section>
+
+    <!-- 6. หน้าสถิติการเข้า-ออก (65217.jpg) -->
+    <section id="view-stats" class="view-panel p-4 sm:p-6">
+      <header class="flex items-center gap-3 pb-4">
+        <button id="btn-stats-back" type="button"
+          class="wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0">
+          ออก
+        </button>
+        <div class="wf-box flex-1 py-2 text-center text-xl sm:text-2xl font-bold text-slate-900">
+          สถิติการ เข้า-ออก
+        </div>
+      </header>
+
+      <main class="flex-1 grid grid-cols-2 gap-4 sm:gap-6 items-start py-1">
+        <!-- Check-in Stats -->
+        <div class="flex flex-col items-center">
+          <div class="wf-box w-full p-3 sm:p-4">
+            <h3 class="text-center text-sm sm:text-base font-bold text-slate-800 mb-2">กราฟแสดงผลเข้ารายวัน</h3>
+            <div class="relative h-44 sm:h-52 w-full">
+              <canvas id="chart-in"></canvas>
+            </div>
+          </div>
+          <div id="stats-in-days" class="mt-2 text-xs sm:text-sm font-medium text-slate-600 text-center">
+            อาทิตย์ จ. อ. พ. พฤ. ศ. ส.
+          </div>
+          <div id="stats-in-pct" class="mt-1 text-4xl sm:text-5xl font-bold text-emerald-600 tabular-nums">
+            0%
+          </div>
+          <div id="stats-in-sub" class="text-xs text-slate-500 mt-0.5">บันทึกแล้ว 0 / 7 วันในสัปดาห์นี้</div>
+        </div>
+
+        <!-- Check-out Stats -->
+        <div class="flex flex-col items-center">
+          <div class="wf-box w-full p-3 sm:p-4">
+            <h3 class="text-center text-sm sm:text-base font-bold text-slate-800 mb-2">กราฟแสดงผลออกรายวัน</h3>
+            <div class="relative h-44 sm:h-52 w-full">
+              <canvas id="chart-out"></canvas>
+            </div>
+          </div>
+          <div id="stats-out-days" class="mt-2 text-xs sm:text-sm font-medium text-slate-600 text-center">
+            อาทิตย์ จ. อ. พ. พฤ. ศ. ส.
+          </div>
+          <div id="stats-out-pct" class="mt-1 text-4xl sm:text-5xl font-bold text-red-600 tabular-nums">
+            0%
+          </div>
+          <div id="stats-out-sub" class="text-xs text-slate-500 mt-0.5">บันทึกแล้ว 0 / 7 วันในสัปดาห์นี้</div>
+        </div>
+      </main>
+    </section>
+
+  </div>
+
+  <!-- Hidden File Input for Camera / Upload -->
+  <input id="input-capture-photo" type="file" accept="image/*" capture="environment" class="hidden" />
+
+  <!-- Photo Viewer Modal -->
+  <div id="modal-photo-viewer" class="hidden fixed inset-0 z-40 items-center justify-center bg-slate-900/80 p-4">
+    <div class="wf-box max-w-3xl w-full p-4 bg-white">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="modal-viewer-title" class="text-lg font-bold text-slate-900">รูปถ่ายบันทึกเวลา</h3>
+        <button id="btn-close-viewer" type="button" class="wf-btn-red px-3 py-1 text-sm font-bold">ปิด</button>
+      </div>
+      <div id="modal-viewer-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Camera / Upload Choice Modal -->
+  <div id="modal-photo-source" class="hidden fixed inset-0 z-40 items-center justify-center bg-slate-900/70 p-4">
+    <div class="wf-box max-w-md w-full p-5 bg-white text-center">
+      <h3 id="modal-source-title" class="text-xl font-bold text-slate-900 mb-4">เพิ่มรูปถ่าย</h3>
+      <div id="camera-preview-wrap" class="hidden mb-4">
+        <video id="camera-video" autoplay playsinline class="w-full max-h-56 rounded-xl bg-black object-cover"></video>
+        <div class="mt-3 flex justify-center gap-3">
+          <button id="btn-snap-photo" type="button" class="wf-btn-green px-5 py-2 text-base font-bold">กดถ่ายรูป</button>
+          <button id="btn-stop-camera" type="button" class="wf-btn-red px-4 py-2 text-base font-bold">ยกเลิกกล้อง</button>
+        </div>
+      </div>
+      <div id="source-buttons" class="flex flex-col gap-3">
+        <button id="btn-use-camera" type="button" class="wf-btn-green py-3 text-base font-bold">ถ่ายรูปจากกล้อง</button>
+        <button id="btn-use-file" type="button" class="wf-btn py-3 text-base font-bold">เลือกรูปจากเครื่อง</button>
+        <button id="btn-close-source" type="button" class="wf-btn-red py-2.5 text-sm font-bold mt-1">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden rounded-xl bg-slate-900 px-5 py-3 text-sm sm:text-base font-semibold text-white shadow-xl transition-opacity"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEYS = {
+        records: "tt_records_v1",
+        profile: "tt_profile_v1"
+      };
+
+      const THAI_DAYS_SHORT = ["อาทิตย์", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+      const THAI_MONTHS_SHORT = [
+        "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+        "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+      ];
+
+      // App State
+      let state = {
+        records: [],
+        profile: { name: "", age: "", gender: "", address: "", photo: "" },
+        photoMode: "in", // "in" or "out"
+        draftPhotoA: "",
+        draftPhotoB: "",
+        activeSlot: null, // "A" or "B"
+        historyTab: "in", // "in" or "out"
+        profileEditing: false,
+        cameraStream: null
+      };
+
+      let clockTimer = null;
+      let toastTimer = null;
+      let chartIn = null;
+      let chartOut = null;
+
+      // Safe localStorage helpers
+      function loadStorage() {
+        try {
+          const rawRecords = localStorage.getItem(STORAGE_KEYS.records);
+          if (rawRecords) {
+            const parsed = JSON.parse(rawRecords);
+            if (Array.isArray(parsed)) state.records = parsed;
+          }
+          const rawProfile = localStorage.getItem(STORAGE_KEYS.profile);
+          if (rawProfile) {
+            const parsed = JSON.parse(rawProfile);
+            if (parsed && typeof parsed === "object") {
+              state.profile = {
+                name: parsed.name || "",
+                age: parsed.age || "",
+                gender: parsed.gender || "",
+                address: parsed.address || "",
+                photo: parsed.photo || ""
+              };
+            }
+          }
+        } catch (err) {
+          console.warn("Storage load failed:", err);
+        }
+      }
+
+      function saveRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.records, JSON.stringify(state.records));
+        } catch (err) {
+          console.warn("Storage save records failed:", err);
+          showToast("พื้นที่จัดเก็บรูปภาพในเบราว์เซอร์เต็ม แนะนำให้ลบประวัติเก่าบางรายการ", true);
+        }
+      }
+
+      function saveProfile() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(state.profile));
+        } catch (err) {
+          console.warn("Storage save profile failed:", err);
+        }
+      }
+
+      function showToast(msg, isError) {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.className = "pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 rounded-xl px-5 py-3 text-sm sm:text-base font-semibold text-white shadow-xl " +
+          (isError ? "bg-red-600" : "bg-emerald-600");
+        el.classList.remove("hidden");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add("hidden");
+        }, 2800);
+      }
+
+      // View Navigation
+      function showView(viewId) {
+        stopCameraStream();
+        document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+        const target = document.getElementById(viewId);
+        if (target) target.classList.add("active");
+
+        if (viewId === "view-home") {
+          updateHomeBadges();
+        } else if (viewId === "view-profile") {
+          state.profileEditing = false;
+          renderProfile();
+        } else if (viewId === "view-history") {
+          renderHistory();
+        } else if (viewId === "view-stats") {
+          renderStats();
+        }
+      }
+
+      // Clock & Date formatting (Thai Buddhist Era)
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function formatThaiDate(dateObj) {
+        const d = dateObj.getDate();
+        const m = dateObj.getMonth();
+        const yBE = dateObj.getFullYear() + 543;
+        return `${d} ${THAI_MONTHS_SHORT[m]} ${yBE}`;
+      }
+
+      function formatSlashDate(dateObj) {
+        const d = pad2(dateObj.getDate());
+        const m = pad2(dateObj.getMonth() + 1);
+        const yBE = dateObj.getFullYear() + 543;
+        return `${d}/${m}/${yBE}`;
+      }
+
+      function formatTime(dateObj) {
+        return `${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}:${pad2(dateObj.getSeconds())}`;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const tEl = document.getElementById("live-time");
+        const dEl = document.getElementById("live-date");
+        if (tEl) tEl.textContent = formatTime(now);
+        if (dEl) dEl.textContent = `วัน${THAI_DAYS_SHORT[now.getDay()]}ที่ ${formatThaiDate(now)}`;
+      }
+
+      function startClock() {
+        if (clockTimer) clearInterval(clockTimer);
+        updateClock();
+        clockTimer = setInterval(updateClock, 1000);
+      }
+
+      function updateHomeBadges() {
+        const lastIn = state.records.find(r => r.type === "in");
+        const lastOut = state.records.find(r => r.type === "out");
+        const inEl = document.getElementById("home-last-in");
+        const outEl = document.getElementById("home-last-out");
+        if (inEl) {
+          inEl.textContent = lastIn
+            ? `ล่าสุด: ${lastIn.dateStr} เวลา ${lastIn.timeStr}`
+            : "กดเพื่อถ่ายภาพบันทึกเวลาเข้า";
+        }
+        if (outEl) {
+          outEl.textContent = lastOut
+            ? `ล่าสุด: ${lastOut.dateStr} เวลา ${lastOut.timeStr}`
+            : "กดเพื่อถ่ายภาพบันทึกเวลาออก";
+        }
+      }
+
+      // Photo Capture Screen
+      function openPhotoView(mode) {
+        state.photoMode = mode;
+        state.draftPhotoA = "";
+        state.draftPhotoB = "";
+        document.getElementById("photo-title").textContent = mode === "in" ? "ภาพถ่าย เข้า" : "ภาพถ่าย ออก";
+        renderPhotoSlots();
+        showView("view-photo");
+      }
+
+      function renderPhotoSlots() {
+        const imgA = document.getElementById("preview-photo-a");
+        const phA = document.getElementById("placeholder-photo-a");
+        const clrA = document.getElementById("btn-clear-a");
+        const bdgA = document.getElementById("badge-a");
+        if (state.draftPhotoA) {
+          imgA.src = state.draftPhotoA;
+          imgA.classList.remove("hidden");
+          phA.classList.add("hidden");
+          clrA.classList.remove("hidden");
+          bdgA.classList.remove("hidden");
+        } else {
+          imgA.src = "";
+          imgA.classList.add("hidden");
+          phA.classList.remove("hidden");
+          clrA.classList.add("hidden");
+          bdgA.classList.add("hidden");
+        }
+
+        const imgB = document.getElementById("preview-photo-b");
+        const phB = document.getElementById("placeholder-photo-b");
+        const clrB = document.getElementById("btn-clear-b");
+        const bdgB = document.getElementById("badge-b");
+        if (state.draftPhotoB) {
+          imgB.src = state.draftPhotoB;
+          imgB.classList.remove("hidden");
+          phB.classList.add("hidden");
+          clrB.classList.remove("hidden");
+          bdgB.classList.remove("hidden");
+        } else {
+          imgB.src = "";
+          imgB.classList.add("hidden");
+          phB.classList.remove("hidden");
+          clrB.classList.add("hidden");
+          bdgB.classList.add("hidden");
+        }
+      }
+
+      function openSourceModal(slot) {
+        state.activeSlot = slot;
+        document.getElementById("modal-source-title").textContent = `เพิ่มรูปถ่าย ${slot}`;
+        document.getElementById("camera-preview-wrap").classList.add("hidden");
+        document.getElementById("source-buttons").classList.remove("hidden");
+        const modal = document.getElementById("modal-photo-source");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeSourceModal() {
+        stopCameraStream();
+        const modal = document.getElementById("modal-photo-source");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function stopCameraStream() {
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach(t => t.stop());
+          state.cameraStream = null;
+        }
+        const vid = document.getElementById("camera-video");
+        if (vid) vid.srcObject = null;
+      }
+
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          document.getElementById("input-capture-photo").click();
+          closeSourceModal();
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+          });
+          state.cameraStream = stream;
+          const vid = document.getElementById("camera-video");
+          vid.srcObject = stream;
+          document.getElementById("source-buttons").classList.add("hidden");
+          document.getElementById("camera-preview-wrap").classList.remove("hidden");
+        } catch (err) {
+          showToast("ไม่สามารถเปิดกล้องได้ ระบบจะเปิดเลือกไฟล์รูปภาพแทน", true);
+          closeSourceModal();
+          document.getElementById("input-capture-photo").click();
+        }
+      }
+
+      function compressImageToDataUrl(imgSource, maxDim) {
+        const canvas = document.createElement("canvas");
+        let w = imgSource.videoWidth || imgSource.naturalWidth || imgSource.width || 640;
+        let h = imgSource.videoHeight || imgSource.naturalHeight || imgSource.height || 480;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(imgSource, 0, 0, w, h);
+        return canvas.toDataURL("image/jpeg", 0.72);
+      }
+
+      function assignCapturedPhoto(dataUrl) {
+        if (state.activeSlot === "A") state.draftPhotoA = dataUrl;
+        else if (state.activeSlot === "B") state.draftPhotoB = dataUrl;
+        renderPhotoSlots();
+      }
+
+      function handleSavePhotoRecord() {
+        if (!state.draftPhotoA && !state.draftPhotoB) {
+          showToast("กรุณาถ่ายหรือเลือกรูปถ่าย A หรือ รูปถ่าย B อย่างน้อย 1 รูป", true);
+          return;
+        }
+        const now = new Date();
+        const record = {
+          id: "rec_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+          type: state.photoMode,
+          timestamp: now.getTime(),
+          dateStr: formatSlashDate(now),
+          timeStr: formatTime(now),
+          dayOfWeek: now.getDay(),
+          photoA: state.draftPhotoA,
+          photoB: state.draftPhotoB
+        };
+        state.records.unshift(record);
+        saveRecords();
+        showToast(state.photoMode === "in" ? "บันทึกเวลาเข้าเรียบร้อยแล้ว" : "บันทึกเวลาออกเรียบร้อยแล้ว", false);
+        showView("view-home");
+      }
+
+      // Profile View & Edit
+      function renderProfile() {
+        const p = state.profile;
+        const img = document.getElementById("profile-photo-img");
+        const ph = document.getElementById("profile-photo-placeholder");
+        const hint = document.getElementById("profile-photo-hint");
+        const photoBox = document.getElementById("profile-photo-box");
+
+        if (p.photo) {
+          img.src = p.photo;
+          img.classList.remove("hidden");
+          ph.classList.add("hidden");
+        } else {
+          img.src = "";
+          img.classList.add("hidden");
+          ph.classList.remove("hidden");
+        }
+
+        const actionBtn = document.getElementById("btn-profile-action");
+        const nameView = document.getElementById("profile-name-view");
+        const nameEdit = document.getElementById("profile-name-edit");
+        const detailsView = document.getElementById("profile-details-view");
+        const detailsEdit = document.getElementById("profile-details-edit");
+
+        if (state.profileEditing) {
+          actionBtn.textContent = "บันทึก";
+          actionBtn.className = "wf-btn-green px-4 py-2 text-lg sm:text-xl font-bold shrink-0 min-w-[84px]";
+          nameView.classList.add("hidden");
+          nameEdit.classList.remove("hidden");
+          detailsView.classList.add("hidden");
+          detailsEdit.classList.remove("hidden");
+          hint.classList.remove("hidden");
+          photoBox.classList.add("cursor-pointer", "border-emerald-500");
+
+          document.getElementById("input-name").value = p.name;
+          document.getElementById("input-age").value = p.age;
+          document.getElementById("input-gender").value = p.gender;
+          document.getElementById("input-address").value = p.address;
+        } else {
+          actionBtn.textContent = "แก้ไข";
+          actionBtn.className = "wf-btn px-4 py-2 text-lg sm:text-xl font-bold shrink-0 min-w-[84px]";
+          nameView.classList.remove("hidden");
+          nameEdit.classList.add("hidden");
+          detailsView.classList.remove("hidden");
+          detailsEdit.classList.add("hidden");
+          hint.classList.add("hidden");
+          photoBox.classList.remove("cursor-pointer", "border-emerald-500");
+
+          nameView.textContent = p.name ? `ชื่อ-นามสกุล: ${p.name}` : "ชื่อ-นามสกุล: ยังไม่ได้ระบุ";
+          document.getElementById("view-age").textContent = p.age ? `${p.age} ปี` : "-";
+          document.getElementById("view-gender").textContent = p.gender || "-";
+          document.getElementById("view-address").textContent = p.address || "-";
+        }
+      }
+
+      // History View
+      function renderHistory() {
+        const tabIn = document.getElementById("tab-history-in");
+        const tabOut = document.getElementById("tab-history-out");
+        if (state.historyTab === "in") {
+          tabIn.className = "wf-btn wf-tab-active-in py-2.5 text-xl sm:text-2xl font-bold";
+          tabOut.className = "wf-btn py-2.5 text-xl sm:text-2xl font-bold text-slate-700";
+        } else {
+          tabIn.className = "wf-btn py-2.5 text-xl sm:text-2xl font-bold text-slate-700";
+          tabOut.className = "wf-btn wf-tab-active-out py-2.5 text-xl sm:text-2xl font-bold";
+        }
+
+        const list = document.getElementById("history-list");
+        const filtered = state.records.filter(r => r.type === state.historyTab);
+
+        if (filtered.length === 0) {
+          list.innerHTML = `
+            <div class="wf-box p-8 text-center text-slate-500">
+              <p class="text-lg font-semibold mb-2">ยังไม่มีประวัติการ${state.historyTab === "in" ? "เข้า" : "ออก"}</p>
+              <p class="text-sm mb-4">เมื่อบันทึกเวลาจากหน้าหลัก ข้อมูลและรูปถ่ายจะมาแสดงที่นี่</p>
+              <button type="button" id="btn-empty-go-photo" class="${state.historyTab === "in" ? "wf-btn-green" : "wf-btn-red"} px-5 py-2 font-bold">
+                ไปหน้าบันทึกเวลา${state.historyTab === "in" ? "เข้า" : "ออก"}
+              </button>
+            </div>`;
+          const jumpBtn = document.getElementById("btn-empty-go-photo");
+          if (jumpBtn) jumpBtn.addEventListener("click", () => openPhotoView(state.historyTab));
+          return;
+        }
+
+        list.innerHTML = filtered.map(r => {
+          const thumb = r.photoA || r.photoB || "";
+          const photoCount = (r.photoA ? 1 : 0) + (r.photoB ? 1 : 0);
+          const statusLabel = r.type === "in" ? "สถานะ: เข้าไปแล้ว" : "สถานะ: ออกไปแล้ว";
+          const statusColor = r.type === "in" ? "text-emerald-700 bg-emerald-50 border-emerald-500" : "text-red-700 bg-red-50 border-red-500";
+          const timeLabel = r.type === "in" ? "เวลาที่เข้า" : "เวลาที่ออก";
+          return `
+            <article class="grid grid-cols-12 gap-3 items-stretch">
+              <button type="button" data-view-id="${r.id}" class="col-span-4 sm:col-span-3 wf-box relative overflow-hidden bg-slate-50 min-h-[104px] flex items-center justify-center p-0 cursor-pointer">
+                ${thumb
+                  ? `<img src="${thumb}" alt="รูปบันทึกเวลา" class="h-full w-full object-cover max-h-[120px]" />`
+                  : `<span class="text-lg font-semibold text-slate-600">รูป</span>`}
+                ${photoCount > 1
+                  ? `<span class="absolute bottom-1.5 right-1.5 rounded bg-slate-900/75 px-1.5 py-0.5 text-[11px] font-semibold text-white">2 รูป</span>`
+                  : ""}
+              </button>
+              <div class="col-span-8 sm:col-span-9 flex flex-col gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex-1 rounded-xl border-2 px-3 py-1.5 text-sm sm:text-base font-bold ${statusColor}">
+                    ${statusLabel}
+                  </div>
+                  <button type="button" data-delete-id="${r.id}" aria-label="ลบรายการ" class="wf-btn-red px-2.5 py-1.5 text-xs font-bold shrink-0">
+                    ลบ
+                  </button>
+                </div>
+                <div class="wf-box flex-1 px-3 py-2 text-sm sm:text-base text-slate-800 flex flex-col justify-center">
+                  <div><span class="font-semibold">วันที่:</span> ${r.dateStr}</div>
+                  <div><span class="font-semibold">${timeLabel}:</span> ${r.timeStr} น.</div>
+                </div>
+              </div>
+            </article>`;
+        }).join("");
+
+        list.querySelectorAll("[data-view-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-view-id");
+            openPhotoViewer(id);
+          });
+        });
+
+        list.querySelectorAll("[data-delete-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-delete-id");
+            state.records = state.records.filter(item => item.id !== id);
+            saveRecords();
+            renderHistory();
+            showToast("ลบรายการเรียบร้อยแล้ว", false);
+          });
+        });
+      }
+
+      function openPhotoViewer(recordId) {
+        const rec = state.records.find(r => r.id === recordId);
+        if (!rec) return;
+        document.getElementById("modal-viewer-title").textContent =
+          `${rec.type === "in" ? "รูปถ่ายเข้า" : "รูปถ่ายออก"} (${rec.dateStr} ${rec.timeStr} น.)`;
+        const grid = document.getElementById("modal-viewer-grid");
+        const items = [];
+        if (rec.photoA) {
+          items.push(`<div class="wf-box overflow-hidden"><div class="bg-slate-100 px-3 py-1 text-xs font-bold">รูปถ่าย A</div><img src="${rec.photoA}" class="w-full max-h-64 object-contain bg-slate-900" alt="รูปถ่าย A" /></div>`);
+        }
+        if (rec.photoB) {
+          items.push(`<div class="wf-box overflow-hidden"><div class="bg-slate-100 px-3 py-1 text-xs font-bold">รูปถ่าย B</div><img src="${rec.photoB}" class="w-full max-h-64 object-contain bg-slate-900" alt="รูปถ่าย B" /></div>`);
+        }
+        grid.innerHTML = items.length ? items.join("") : `<p class="text-slate-500 text-sm">ไม่มีรูปภาพในรายการนี้</p>`;
+        const modal = document.getElementById("modal-photo-viewer");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      // Stats View (Chart.js)
+      function getCurrentWeekBounds() {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+      }
+
+      function computeWeeklyCounts(type) {
+        const { startMs, endMs } = getCurrentWeekBounds();
+        const counts = [0, 0, 0, 0, 0, 0, 0];
+        state.records.forEach(r => {
+          if (r.type !== type) return;
+          if (r.timestamp >= startMs && r.timestamp < endMs) {
+            const d = new Date(r.timestamp).getDay();
+            counts[d] += 1;
+          }
+        });
+        const activeDays = counts.filter(c => c > 0).length;
+        const pct = Math.round((activeDays / 7) * 100);
+        return { counts, activeDays, pct };
+      }
+
+      function renderStats() {
+        const inData = computeWeeklyCounts("in");
+        const outData = computeWeeklyCounts("out");
+
+        document.getElementById("stats-in-pct").textContent = `${inData.pct}%`;
+        document.getElementById("stats-in-sub").textContent = `บันทึกแล้ว ${inData.activeDays} / 7 วันในสัปดาห์นี้`;
+        document.getElementById("stats-out-pct").textContent = `${outData.pct}%`;
+        document.getElementById("stats-out-sub").textContent = `บันทึกแล้ว ${outData.activeDays} / 7 วันในสัปดาห์นี้`;
+
+        if (typeof Chart === "undefined") return;
+
+        const labels = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+        const commonOptions = {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `บันทึก ${ctx.raw} ครั้ง`
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 1, precision: 0 }
+            }
+          }
+        };
+
+        const ctxIn = document.getElementById("chart-in").getContext("2d");
+        if (chartIn) chartIn.destroy();
+        chartIn = new Chart(ctxIn, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: "เข้า",
+              data: inData.counts,
+              backgroundColor: "rgba(34, 197, 94, 0.78)",
+              borderColor: "#15803d",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }]
+          },
+          options: commonOptions
+        });
+
+        const ctxOut = document.getElementById("chart-out").getContext("2d");
+        if (chartOut) chartOut.destroy();
+        chartOut = new Chart(ctxOut, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: "ออก",
+              data: outData.counts,
+              backgroundColor: "rgba(239, 68, 68, 0.78)",
+              borderColor: "#b91c1c",
+              borderWidth: 1.5,
+              borderRadius: 6
+            }]
+          },
+          options: commonOptions
+        });
+      }
+
+      // Bind Events
+      function initEvents() {
+        // Rotate orientation button
+        document.getElementById("btn-request-landscape").addEventListener("click", async () => {
+          const hint = document.getElementById("rotate-hint");
+          try {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock("landscape");
+              hint.textContent = "";
+            } else {
+              hint.textContent = "กรุณาหมุนเครื่องด้วยตนเองและปิดล็อกแนวตั้ง";
+            }
+          } catch (err) {
+            hint.textContent = "เบราว์เซอร์ไม่อนุญาตให้หมุนอัตโนมัติ กรุณาหมุนโทรศัพท์ด้วยตนเอง";
+          }
+        });
+
+        // Home
+        document.getElementById("btn-open-settings").addEventListener("click", () => showView("view-settings"));
+        document.getElementById("btn-go-checkin").addEventListener("click", () => openPhotoView("in"));
+        document.getElementById("btn-go-checkout").addEventListener("click", () => openPhotoView("out"));
+
+        // Photo Screen
+        document.getElementById("btn-photo-back").addEventListener("click", () => showView("view-home"));
+        document.getElementById("btn-photo-save").addEventListener("click", handleSavePhotoRecord);
+
+        document.getElementById("slot-a-box").addEventListener("click", (e) => {
+          if (e.target.id === "btn-clear-a") return;
+          openSourceModal("A");
+        });
+        document.getElementById("slot-b-box").addEventListener("click", (e) => {
+          if (e.target.id === "btn-clear-b") return;
+          openSourceModal("B");
+        });
+
+        document.getElementById("btn-clear-a").addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.draftPhotoA = "";
+          renderPhotoSlots();
+        });
+        document.getElementById("btn-clear-b").addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.draftPhotoB = "";
+          renderPhotoSlots();
+        });
+
+        // Source Modal
+        document.getElementById("btn-close-source").addEventListener("click", closeSourceModal);
+        document.getElementById("btn-use-camera").addEventListener("click", startCamera);
+        document.getElementById("btn-stop-camera").addEventListener("click", () => {
+          stopCameraStream();
+          document.getElementById("camera-preview-wrap").classList.add("hidden");
+          document.getElementById("source-buttons").classList.remove("hidden");
+        });
+        document.getElementById("btn-snap-photo").addEventListener("click", () => {
+          const vid = document.getElementById("camera-video");
+          if (!vid || !state.cameraStream) return;
+          const dataUrl = compressImageToDataUrl(vid, 720);
+          assignCapturedPhoto(dataUrl);
+          closeSourceModal();
+        });
+        document.getElementById("btn-use-file").addEventListener("click", () => {
+          document.getElementById("input-capture-photo").click();
+        });
+
+        document.getElementById("input-capture-photo").addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              const dataUrl = compressImageToDataUrl(img, 720);
+              assignCapturedPhoto(dataUrl);
+              closeSourceModal();
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+          e.target.value = "";
+        });
+
+        // Settings Menu
+        document.getElementById("btn-settings-back").addEventListener("click", () => showView("view-home"));
+        document.getElementById("btn-open-profile").addEventListener("click", () => showView("view-profile"));
+        document.getElementById("btn-open-history").addEventListener("click", () => showView("view-history"));
+        document.getElementById("btn-open-stats").addEventListener("click", () => showView("view-stats"));
+
+        // Profile
+        document.getElementById("btn-profile-back").addEventListener("click", () => {
+          if (state.profileEditing) {
+            state.profileEditing = false;
+            renderProfile();
+          } else {
+            showView("view-settings");
+          }
+        });
+        document.getElementById("btn-profile-action").addEventListener("click", () => {
+          if (!state.profileEditing) {
+            state.profileEditing = true;
+            renderProfile();
+          } else {
+            state.profile.name = document.getElementById("input-name").value.trim();
+            state.profile.age = document.getElementById("input-age").value.trim();
+            state.profile.gender = document.getElementById("input-gender").value;
+            state.profile.address = document.getElementById("input-address").value.trim();
+            saveProfile();
+            state.profileEditing = false;
+            renderProfile();
+            showToast("บันทึกข้อมูลส่วนตัวแล้ว", false);
+          }
+        });
+        document.getElementById("profile-photo-box").addEventListener("click", () => {
+          if (!state.profileEditing) return;
+          document.getElementById("input-profile-photo").click();
+        });
+        document.getElementById("input-profile-photo").addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              state.profile.photo = compressImageToDataUrl(img, 480);
+              renderProfile();
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+          e.target.value = "";
+        });
+
+        // History
+        document.getElementById("btn-history-back").addEventListener("click", () => showView("view-settings"));
+        document.getElementById("tab-history-in").addEventListener("click", () => {
+          state.historyTab = "in";
+          renderHistory();
+        });
+        document.getElementById("tab-history-out").addEventListener("click", () => {
+          state.historyTab = "out";
+          renderHistory();
+        });
+
+        // Photo Viewer Modal
+        document.getElementById("btn-close-viewer").addEventListener("click", () => {
+          const modal = document.getElementById("modal-photo-viewer");
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+        });
+
+        // Stats
+        document.getElementById("btn-stats-back").addEventListener("click", () => showView("view-settings"));
+      }
+
+      // Initialize App
+      loadStorage();
+      startClock();
+      initEvents();
+      updateHomeBadges();
+    })();
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function (err) {
+          console.warn("SW register skipped:", err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
